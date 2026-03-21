@@ -108,10 +108,11 @@ async def send_message(sid, data):
                 {'sender_id': sender_id, 'receiver_id': 'AI'},
                 {'sender_id': 'AI', 'receiver_id': sender_id}
             ]
-        }).sort('timestamp', -1).limit(10).to_list(10)
+        }).sort('timestamp', -1).limit(10)
+        cursor_list = await cursor.to_list(10)
 
         history = []
-        for msg in reversed(cursor):
+        for msg in reversed(cursor_list):
             history.append({
                 'role': 'assistant' if msg['sender_id'] == 'AI' else 'user',
                 'content': msg['content']
