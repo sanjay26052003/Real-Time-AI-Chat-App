@@ -123,12 +123,14 @@ async def get_users(current_user: dict = Depends(get_current_user)):
     """Get all users except current user"""
     db = get_database()
     users = []
-    cursor = db.users.find({"_id": {"$ne": current_user["_id"]}})
-    async for user in cursor:
-        users.append(UserResponse(
-            id=user["_id"],
-            username=user["username"],
-            email=user["email"],
-            created_at=user["created_at"]
-        ))
+    # Convert to list synchronously to handle in-memory DB
+    all_users = await db.users.find({}).to_list(100)
+    for user in all_users:
+        if user["_id"] != current_user["_id"]:
+            users.append(UserResponse(
+                id=user["_id"],
+                username=user["username"],
+                email=user["email"],
+                created_at=user["created_at"]
+            ))
     return users

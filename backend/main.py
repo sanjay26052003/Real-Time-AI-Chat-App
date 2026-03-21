@@ -21,13 +21,13 @@ sio = socketio.AsyncServer(
 )
 
 # Create FastAPI app
-app = FastAPI(title="Real-Time AI Chat API", version="1.0.0")
+fastapi_app = FastAPI(title="Real-Time AI Chat API", version="1.0.0")
 
 # Wrap with Socket.IO ASGI app
-socket_app = socketio.ASGIApp(sio, app)
+app = socketio.ASGIApp(sio, fastapi_app)
 
 # CORS middleware
-app.add_middleware(
+fastapi_app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=True,
@@ -36,15 +36,21 @@ app.add_middleware(
 )
 
 # Include routers
-app.include_router(auth_router)
-app.include_router(chat_router)
+fastapi_app.include_router(auth_router)
+fastapi_app.include_router(chat_router)
 
 
 @sio.event
-async def connect(sid, environ):
-    token = environ.get('HTTP_AUTHORIZATION', '').replace('Bearer ', '')
+async def connect(sid, auth=None):
+    # Get token from auth or query string
+    token = None
+
+    # Try to get from Socket.IO auth
+    if auth and auth.get('token'):
+        token = auth.get('token')
+
     if not token:
-        token = environ.get('query_string', b'').decode()
+        raise ConnectionRefusedError("No token provided")
 
     user_id = await get_user_from_token(token)
     if not user_id:
@@ -242,24 +248,21 @@ async def get_user_from_token(token: str):
         return None
 
 
-@app.on_event("startup")
+@fastapi_app.on_event("startup")
 async def startup():
     await connect_to_mongo()
 
 
-@app.on_event("shutdown")
+@fastapi_app.on_event("shutdown")
 async def shutdown():
     await close_mongo_connection()
 
 
-@app.get("/")
+@fastapi_app.get("/")
 async def root():
     return {"message": "Real-Time AI Chat API", "status": "running"}
 
 
-# Export the ASGI app for uvicorn
-application = socket_app
-
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(socket_app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8000)

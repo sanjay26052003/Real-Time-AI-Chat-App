@@ -1,6 +1,6 @@
 fastapi
 uvicorn[standard]
-motor
+aiosqlite
 python-jose[cryptography]
 passlib[bcrypt]
 bcrypt

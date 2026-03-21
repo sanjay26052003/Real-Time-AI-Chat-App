@@ -10,6 +10,7 @@ backend.log
 __pycache__/
 *.py[cod]
 venv/
+*.db
 
 # Node
 node_modules/

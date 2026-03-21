@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException
-from bson import ObjectId
 from datetime import datetime
 from typing import List
 
@@ -15,11 +14,6 @@ async def get_messages(other_user_id: str, limit: int = 50, current_user: dict =
     from database import get_database
     db = get_database()
 
-    try:
-        other_oid = ObjectId(other_user_id)
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid user ID")
-
     # Query messages between the two users
     cursor = db.messages.find({
         "$or": [
@@ -29,7 +23,9 @@ async def get_messages(other_user_id: str, limit: int = 50, current_user: dict =
     }).sort("timestamp", -1).limit(limit)
 
     messages = []
-    async for msg in cursor:
+    all_messages = await cursor.to_list(limit)
+
+    for msg in all_messages:
         messages.append(MessageResponse(
             id=str(msg["_id"]),
             sender_id=msg["sender_id"],
@@ -50,14 +46,12 @@ async def send_message(message: MessageSend, current_user: dict = Depends(get_cu
     from database import get_database
     db = get_database()
 
-    # Verify receiver exists
-    try:
-        receiver = await db.users.find_one({"_id": ObjectId(message.receiver_id)})
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid receiver ID")
-
-    if not receiver:
-        raise HTTPException(status_code=404, detail="Receiver not found")
+    # For AI messages, skip receiver validation
+    if message.receiver_id != "AI":
+        # Verify receiver exists
+        receiver = await db.users.find_one({"_id": message.receiver_id})
+        if not receiver:
+            raise HTTPException(status_code=404, detail="Receiver not found")
 
     # Create message
     msg_dict = {
